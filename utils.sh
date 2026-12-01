@@ -394,28 +394,30 @@ config_update() {
 					local project_enc="${clean_src//\//%2F}"
 					local gl_rel="https://gitlab.com/api/v4/projects/${project_enc}/releases"
 					if [ "$p_ver" = "dev" ]; then
-						last_patches=$(req "$gl_rel" - | jq -e -r '.[0]') || continue
+						last_patches=$(req "$gl_rel" - | jq -e -r '.[0]') || return 1
 					elif [ "$p_ver" = "latest" ]; then
-						last_patches=$(req "$gl_rel/permalink/latest" -) || continue
+						last_patches=$(req "$gl_rel/permalink/latest" -) || return 1
 					else
-						last_patches=$(req "$gl_rel/${p_ver}" -) || continue
+						last_patches=$(req "$gl_rel/${p_ver}" -) || return 1
 					fi
-					tag_name=$(jq -r '.tag_name // empty' <<<"$last_patches") || continue
+					tag_name=$(jq -r '.tag_name // empty' <<<"$last_patches") || return 1
 					if ! last_patches=$(jq -e -r '.assets.links[]? | select(.name | (endswith("asc") or endswith("json")) | not) | .name' <<<"$last_patches"); then
-						continue
+						epr "Could not read patch assets for ${raw_src}"
+						return 1
 					fi
 				else
 					local rv_rel="https://api.github.com/repos/${clean_src}/releases"
 					if [ "$p_ver" = "dev" ]; then
-						last_patches=$(gh_req "$rv_rel" - | jq -e -r '.[0]') || continue
+						last_patches=$(gh_req "$rv_rel" - | jq -e -r '.[0]') || return 1
 					elif [ "$p_ver" = "latest" ]; then
-						last_patches=$(gh_req "$rv_rel/latest" -) || continue
+						last_patches=$(gh_req "$rv_rel/latest" -) || return 1
 					else
-						last_patches=$(gh_req "$rv_rel/tags/${p_ver}" -) || continue
+						last_patches=$(gh_req "$rv_rel/tags/${p_ver}" -) || return 1
 					fi
-					tag_name=$(jq -r '.tag_name' <<<"$last_patches") || continue
+					tag_name=$(jq -r '.tag_name // empty' <<<"$last_patches") || return 1
 					if ! last_patches=$(jq -e -r '.assets[] | select(.name | (endswith("asc") or endswith("json")) | not) | .name' <<<"$last_patches"); then
-						continue
+						epr "Could not read patch assets for ${raw_src}"
+						return 1
 					fi
 				fi
 
