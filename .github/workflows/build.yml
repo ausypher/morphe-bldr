@@ -58,6 +58,8 @@ jobs:
         id: update_config
         if: ${{ inputs.from_ci }}
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
