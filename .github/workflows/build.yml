@@ -78,7 +78,7 @@ jobs:
 
           if [[ -n "$UPDATE_CFG" ]]; then
             echo "New patch version detected; building affected apps only."
-            printf '%s\\n' "$UPDATE_CFG" > config.json
+            printf '%s\n' "$UPDATE_CFG" > config.json
             echo "has_updates=true" >> "$GITHUB_OUTPUT"
           else
             echo "No new patch versions; skipping the build and release steps."
