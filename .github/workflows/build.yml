@@ -213,7 +213,7 @@ jobs:
           done
       - name: Update modules changelog and update json
         if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
-        id: update_config
+        id: update_modules_json
         run: |
           git checkout -f update || git switch --discard-changes --orphan update
           cp -f build.tmp build.md
