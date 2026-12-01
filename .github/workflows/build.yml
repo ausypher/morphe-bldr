@@ -55,17 +55,36 @@ jobs:
           chmod 600 Morphe.keystore
 
       - name: Update config
+        id: update_config
         if: ${{ inputs.from_ci }}
+        shell: bash
         run: |
-          if git checkout origin/update build.md; then
-            UPDATE_CFG=$(./build.sh config.toml --config-update)
-            if [ "$UPDATE_CFG" ]; then
-              echo "'$UPDATE_CFG'"
-              echo "$UPDATE_CFG" > config.json
-            fi
+          set -euo pipefail
+
+          # First run: no previous patch record exists, so build all apps once.
+          # Later runs build only apps affected by a changed patch bundle.
+          if ! git checkout origin/update -- build.md; then
+            echo "No previous build record; allowing the initial full build."
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! UPDATE_CFG=$(./build.sh config.toml --config-update); then
+            echo "::error::Could not check patch updates. Refusing to start a full build."
+            exit 1
+          fi
+
+          if [[ -n "$UPDATE_CFG" ]]; then
+            echo "New patch version detected; building affected apps only."
+            printf '%s\\n' "$UPDATE_CFG" > config.json
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No new patch versions; skipping the build and release steps."
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Get next APK version code
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         id: next_ver_code
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,6 +98,7 @@ jobs:
           echo "NEXT_VER_CODE=$((CURRENT_MAX + 1))" >> "$GITHUB_OUTPUT"
 
       - name: Start APKMirror Cloudflare solver
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         run: |
           set -euo pipefail
           docker run -d --name apkmirror-cf-solver -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
@@ -94,6 +114,7 @@ jobs:
           exit 1
 
       - name: Build modules/APKs
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -108,6 +129,7 @@ jobs:
           fi
 
       - name: Get output
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         id: get_output
         run: |
           DELIM="$(openssl rand -hex 8)"
@@ -117,6 +139,7 @@ jobs:
           cp -f build.md build.tmp
       
       - name: Publish individual app releases
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -187,6 +210,7 @@ jobs:
             gh release create "$RELEASE_TAG" "$APK" --target "$RELEASE_COMMIT" --title "$RELEASE_TITLE" --notes "$NOTES"
           done
       - name: Update modules changelog and update json
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         id: update_config
         run: |
           git checkout -f update || git switch --discard-changes --orphan update
@@ -216,6 +240,7 @@ jobs:
           find . -name "*-update.json" | grep . || : >dummy-update.json
 
       - name: Commit module json changes
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
