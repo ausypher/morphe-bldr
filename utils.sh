@@ -2058,14 +2058,11 @@ build_rv() {
 				p_patcher_args+=("-d \"$patch_name\"")
 			done
 		else
-			pr "Detected NewX APK $version_f; enabling NewX patches and excluding all legacy X patches."
+			pr "Detected NewX APK $version_f; keeping configured NewX selection and excluding all legacy X patches."
+			# Keep the configured NewX: Clone selection and the bundle's own
+			# default patch states; only disable the incompatible legacy family.
 			for patch_name in "${piko_old_patches[@]}"; do
 				p_patcher_args+=("-d \"$patch_name\"")
-			done
-			# NewX patches are opt-in in the bundle; enable the complete
-			# NewX family while leaving unrelated default Piko patches intact.
-			for patch_name in "${piko_newx_patches[@]}"; do
-				p_patcher_args+=("-e \"$patch_name\"")
 			done
 		fi
 	fi
