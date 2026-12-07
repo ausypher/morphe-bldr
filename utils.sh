@@ -134,7 +134,7 @@ get_prebuilts() {
 				local gh_rel="https://api.github.com/repos/${clean_src}/releases"
 				if [[ "$p_ver" == "dev" ]]; then
 					resp=$(gh_req "$gh_rel" -) || return 1
-					p_ver=$(jq -e -r '.[] | .tag_name' <<<"$resp" | get_highest_ver) || return 1
+					p_ver=$(jq -e -r '.[] | select(.prerelease == true) | .tag_name' <<<"$resp" | get_highest_ver) || return 1
 				fi
 				if [[ "$p_ver" == "latest" ]]; then
 					gh_rel+="/latest"
