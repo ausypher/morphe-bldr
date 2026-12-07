@@ -2049,8 +2049,8 @@ build_rv() {
 			# Remove that selector for an explicitly selected legacy APK.
 			local piko_filtered_args=() existing_arg
 			for existing_arg in "${p_patcher_args[@]}"; do
-				# Drop only the NewX: Clone selector; preserve -f and other flags.
-				[[ "$existing_arg" == -e\ * ]] && continue
+				# Drop only the NewX: Clone selector; preserve other inclusions and flags.
+				[[ "$existing_arg" == '-e "NewX: Clone"' ]] && continue
 				piko_filtered_args+=("$existing_arg")
 			done
 			p_patcher_args=("${piko_filtered_args[@]}")
