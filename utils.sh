@@ -2023,6 +2023,44 @@ build_rv() {
 	fi
 	# =====================================================================
 
+	# Piko combines the legacy X and NewX patch families in one bundle.
+	# The CLI's default selection enables legacy patches, so explicitly
+	# disable the incompatible family based on the version of the APK
+	# that was actually downloaded (not the requested version setting).
+	if [[ "$pkg_name" == "com.twitter.android" && "${args[patches_source]:-}" == *"crimera/piko"* ]]; then
+		local piko_meta="${TEMP_DIR}/piko-patches-list.json"
+		local old_x_version="12.19.1-release.0"
+		local piko_old_patches=() piko_newx_patches=() patch_name
+		if ! curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 \
+			"https://raw.githubusercontent.com/crimera/piko/main/patches-list.json" -o "$piko_meta"; then
+			epr "Could not download Piko patch categories; refusing to build Twitter with an unsafe patch selection."
+			return 1
+		fi
+		mapfile -t piko_old_patches < <(jq -r '.patches[] | select(.category == "Old patches") | .name' "$piko_meta")
+		mapfile -t piko_newx_patches < <(jq -r '.patches[] | select(.category == "NewX patches") | .name' "$piko_meta")
+		if [[ ${#piko_old_patches[@]} -eq 0 || ${#piko_newx_patches[@]} -eq 0 ]]; then
+			epr "Piko patch metadata does not contain both Old patches and NewX patches categories."
+			return 1
+		fi
+
+		if [[ "$version_f" == "$old_x_version" ]]; then
+			pr "Detected legacy X APK $version_f; enabling legacy defaults and excluding NewX patches."
+			# NewX: Clone is used to select a compatible NewX APK for auto mode.
+			# Remove that selector for an explicitly selected legacy APK.
+			p_patcher_args=()
+			if [[ -n "${args[excluded_patches]:-}" ]]; then p_patcher_args+=("$(join_args "${args[excluded_patches]}" -d)"); fi
+			[[ "${args[exclusive_patches]:-}" == true ]] && p_patcher_args+=("--exclusive")
+			for patch_name in "${piko_newx_patches[@]}"; do
+				p_patcher_args+=("-d \"$patch_name\"")
+			done
+		else
+			pr "Detected NewX APK $version_f; excluding all legacy X patches."
+			for patch_name in "${piko_old_patches[@]}"; do
+				p_patcher_args+=("-d \"$patch_name\"")
+			done
+		fi
+	fi
+
 	log "📱 » **${table}** (${arch_f}): \`${version_f}\`  "
 
 	local microg_patch
