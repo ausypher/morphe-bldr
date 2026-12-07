@@ -2047,9 +2047,13 @@ build_rv() {
 			pr "Detected legacy X APK $version_f; enabling legacy defaults and excluding NewX patches."
 			# NewX: Clone is used to select a compatible NewX APK for auto mode.
 			# Remove that selector for an explicitly selected legacy APK.
-			p_patcher_args=()
-			if [[ -n "${args[excluded_patches]:-}" ]]; then p_patcher_args+=("$(join_args "${args[excluded_patches]}" -d)"); fi
-			[[ "${args[exclusive_patches]:-}" == true ]] && p_patcher_args+=("--exclusive")
+			local piko_filtered_args=() existing_arg
+			for existing_arg in "${p_patcher_args[@]}"; do
+				# Drop only the NewX: Clone selector; preserve -f and other flags.
+				[[ "$existing_arg" == -e\ * ]] && continue
+				piko_filtered_args+=("$existing_arg")
+			done
+			p_patcher_args=("${piko_filtered_args[@]}")
 			for patch_name in "${piko_newx_patches[@]}"; do
 				p_patcher_args+=("-d \"$patch_name\"")
 			done
