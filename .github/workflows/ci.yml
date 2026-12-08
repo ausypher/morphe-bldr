@@ -28,8 +28,8 @@ jobs:
           # Scheduled CI checks patch-source versions and builds only when updates are found.
 
           if ! git checkout origin/update -- build.md; then
-            echo "No previous build record; starting the first build."
-            echo "SHOULD_BUILD=1" >> "$GITHUB_OUTPUT"
+            echo "::warning::No previous build record; cannot confirm a new patch. Skipping build."
+            echo "SHOULD_BUILD=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -54,7 +54,7 @@ jobs:
     permissions: write-all
     needs: check
     uses: ./.github/workflows/build.yml
-    if: ${{ needs.check.outputs.SHOULD_BUILD == 1 }}
+    if: ${{ needs.check.outputs.SHOULD_BUILD == '1' }}
     with:
       # Scheduled CI builds only apps affected by a new patch.
       from_ci: true
