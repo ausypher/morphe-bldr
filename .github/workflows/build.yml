@@ -164,7 +164,7 @@ jobs:
           for APK in "${APK_FILES[@]}"; do
             FILE=${APK##*/}
             case "$FILE" in
-              twitter-piko-newx-*.apk)
+              twitter-piko-*.apk)
                 APP_SLUG="twitter"
                 APP_TITLE="Twitter (Piko-NewX)"
                 PATCH_REPO="crimera/piko-newx"
