@@ -4,7 +4,6 @@ remove-rv-integrations-checks = false # Automatically patch shared integration c
 # patcher-args = "--continue-on-error"
 
 # add 'enabled = false' for not patching a specific app or remove it from the config
-# see https://github.com/dj-tanjid/Morphe-DeVanced-Builder/blob/teejay/CONFIG.md for more detailed explanations
 
 [YouTube-Morphe]
 enabled = false
@@ -29,7 +28,6 @@ excluded-patches = """\
 patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
 apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
 uptodown-dlurl = "https://youtube.en.uptodown.com/android"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.google.android.youtube"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.youtube"
 
 [YT-Music-Morphe]
@@ -156,7 +154,6 @@ version = "auto" # 'auto', 'experimental', 'latest' or a version number
 # version = "573.0.0.37.74"
 build-mode = "apk"
 patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -180,7 +177,6 @@ included-patches = """\
 excluded-patches = """\
     'Block Facebook Auto Refresh' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -201,7 +197,6 @@ included-patches = """\
     '[General] AMOLED black theme' \
     '[Reels] Download any reel' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -225,7 +220,6 @@ included-patches = """\
 excluded-patches = """\
     '[Fix] Restore screens on re-signed builds' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -258,7 +252,6 @@ included-patches = """\
     'Picture-in-picture' \
     'Material You theme' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -295,7 +288,6 @@ excluded-patches = """\
     'Restore screens on re-signed builds' \
     'Install beside Meta's apps' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.katana"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/facebook"
 uptodown-dlurl = "https://facebook.en.uptodown.com/android"
 
@@ -310,7 +302,6 @@ arch = "arm64-v8a"
 version = "auto" # 'auto', 'experimental', 'latest' or a version number
 build-mode = "apk"
 # patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.orca"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/messenger"
 uptodown-dlurl = "https://facebook-messenger.en.uptodown.com/android"
 
@@ -328,7 +319,6 @@ build-mode = "apk"
 excluded-patches = """\
     'Change package name' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.orca"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/messenger"
 uptodown-dlurl = "https://facebook-messenger.en.uptodown.com/android"
 
@@ -348,7 +338,6 @@ build-mode = "both"
 included-patches = """\
     'Material You theme' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.facebook.orca"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/facebook-technologies-llc/messenger"
 uptodown-dlurl = "https://facebook-messenger.en.uptodown.com/android"
 
@@ -363,7 +352,6 @@ arch = "arm64-v8a"
 version = "auto" # 'auto', 'experimental', 'latest' or a version number
 build-mode = "apk"
 # patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.barcelona"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/instagram/threads-an-instagram-app"
 uptodown-dlurl = "https://threads.en.uptodown.com/android"
 
@@ -385,7 +373,6 @@ included-patches = """\
     'Max image quality' \
     'Pure black dark mode' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.barcelona"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/instagram/threads-an-instagram-app"
 uptodown-dlurl = "https://threads.en.uptodown.com/android"
 
@@ -406,7 +393,6 @@ patcher-args = """\
     """
 apkmirror-dlurl = "https://www.apkmirror.com/apk/x-corp/twitter"
 uptodown-dlurl = "https://twitter.en.uptodown.com/android"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.twitter.android"
 
 [X-Piko]
@@ -426,7 +412,6 @@ included-patches = """\
     """
 apkmirror-dlurl = "https://www.apkmirror.com/apk/x-corp/twitter"
 uptodown-dlurl = "https://twitter.en.uptodown.com/android"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.twitter.android"
 
 [Twitter-Piko-NewX]
@@ -445,7 +430,6 @@ patcher-args = """\
 # patches-version = "dev" # Options 'latest', 'dev', or a specific version tag
 apkmirror-dlurl = "https://www.apkmirror.com/apk/x-corp/twitter"
 uptodown-dlurl = "https://twitter.en.uptodown.com/android"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.twitter.android"
 
 [X-Piko-NewX]
@@ -464,7 +448,6 @@ included-patches = """\
     """
 apkmirror-dlurl = "https://www.apkmirror.com/apk/x-corp/twitter"
 uptodown-dlurl = "https://twitter.en.uptodown.com/android"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.twitter.android"
 
 [Instagram-Piko]
@@ -492,7 +475,6 @@ excluded-patches = """\
 apkmirror-dlurl = "https://www.apkmirror.com/apk/instagram/instagram-instagram"
 uptodown-dlurl = "https://instagram.en.uptodown.com/android"
 # github-dlurl = "https://github.com/krvstek/uni-storage/releases/tag/instagram"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.android"
 
 [Instagram-SysAdminDoc-APK]
 enabled = true
@@ -516,7 +498,6 @@ patcher-args = """\
 apkmirror-dlurl = "https://www.apkmirror.com/apk/instagram/instagram-instagram"
 uptodown-dlurl = "https://instagram.en.uptodown.com/android"
 # github-dlurl = "https://github.com/krvstek/uni-storage/releases/tag/instagram"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.android"
 
 [Instagram-SysAdminDoc-Root]
 enabled = false
@@ -555,7 +536,6 @@ excluded-patches = """\
 apkmirror-dlurl = "https://www.apkmirror.com/apk/instagram/instagram-instagram"
 uptodown-dlurl = "https://instagram.en.uptodown.com/android"
 # github-dlurl = "https://github.com/krvstek/uni-storage/releases/tag/instagram"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.android"
 
 [1-1-1-1-Rushi]
 enabled = false
@@ -749,7 +729,6 @@ included-patches = """\
     'Disable Telemetry & Tracking - Claude AI (Experimental)' \
     'Export Full Chat & Copy Markdown - Claude AI (Experimental)' \
     """
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.anthropic.claude"
 uptodown-dlurl = "https://claude.en.uptodown.com/android"
 
 [DeepL-SatanMerde]
@@ -879,5 +858,4 @@ build-mode = "both"
 include-stock = "split" # Options 'split', 'merged', or 'disable'
 # patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
 apkmirror-dlurl = "https://www.apkmirror.com/apk/discord/discord-chat-for-gamers/"
-github-dlurl = "https://github.com/dj-tanjid/AppRepo/releases/tag/com.discord"
 uptodown-dlurl = "https://discord-chat-for-gamers.en.uptodown.com/android"
