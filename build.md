@@ -5,6 +5,3 @@ Patches and CLI Sources :
   
 > ⚙️ » CLI: `MorpheApp/morphe-desktop-2.6.3-all.jar`
   
-
-Skipped:  
- ⚙️ » Patches: `crimera/patches-3.75.0.mpp` ([Changelog](https://github.com/crimera/piko-newx/releases/tag/v3.75.0))  
