@@ -95,7 +95,7 @@ included-patches = """\
     'Bring back twitter' \
     'Dynamic color' \
     """
-github-dlurl = "[https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android](https://github.com/dj-tanjid/AppRepo/releases/tag/com.twitter.android)"
+github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.twitter.android](https://github.com/owner/AppRepo/releases/tag/com.twitter.android)"
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/x-corp/twitter](https://www.apkmirror.com/apk/x-corp/twitter)"
 ```
 
@@ -107,7 +107,7 @@ You can natively pull custom `.mpp` files from private repositories by supplying
 enabled = true
 app-name = "YouTube"
 # Combine the main patch source with your custom update-checker source
-patches-source = ["github:MorpheApp/morphe-patches", "github:dj-tanjid/tanjid-morphe-update-check"]
+patches-source = ["github:MorpheApp/morphe-patches", "github:owner/custom-update-checker"]
 patches-version = ["latest", "latest"]
 cli-source = "github:MorpheApp/morphe-desktop"
 rv-brand = "Morphe"
@@ -116,7 +116,7 @@ arch = "arm64-v8a"
 version = "auto"
 # Explicitly include your custom patch name
 included-patches = """\
-    'TanJid Update Check' \
+    'Custom Update Check' \
     """
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/google-inc/youtube](https://www.apkmirror.com/apk/google-inc/youtube)"
 ```
@@ -141,7 +141,7 @@ excluded-patches = """\
     """
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/google-inc/youtube](https://www.apkmirror.com/apk/google-inc/youtube)"
 uptodown-dlurl = "[https://youtube.en.uptodown.com/android](https://youtube.en.uptodown.com/android)"
-github-dlurl = "[https://github.com/dj-tanjid/AppRepo/releases/tag/com.google.android.youtube](https://github.com/dj-tanjid/AppRepo/releases/tag/com.google.android.youtube)"
+github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.google.android.youtube](https://github.com/owner/AppRepo/releases/tag/com.google.android.youtube)"
 ```
 
 ### 4. Setting an Explicit Package Name (`pkg-name`)
@@ -159,7 +159,7 @@ arch = "arm64-v8a"
 version = "latest"
 build-mode = "apk"
 patches-version = "dev"
-github-dlurl = "[https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.barcelona](https://github.com/dj-tanjid/AppRepo/releases/tag/com.instagram.barcelona)"
+github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.instagram.barcelona](https://github.com/owner/AppRepo/releases/tag/com.instagram.barcelona)"
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/instagram/threads-an-instagram-app](https://www.apkmirror.com/apk/instagram/threads-an-instagram-app)"
 uptodown-dlurl = "[https://threads.en.uptodown.com/android](https://threads.en.uptodown.com/android)"
 ```
