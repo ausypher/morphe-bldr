@@ -394,7 +394,9 @@ config_update() {
 					local project_enc="${clean_src//\//%2F}"
 					local gl_rel="https://gitlab.com/api/v4/projects/${project_enc}/releases"
 					if [ "$p_ver" = "dev" ]; then
-						last_patches=$(req "$gl_rel" - | jq -e -r '.[0]') || return 1
+						local dev_tag
+						dev_tag=$(req "$gl_rel" - | jq -e -r '.[].tag_name' | get_highest_ver) || return 1
+						last_patches=$(req "$gl_rel/${dev_tag}" -) || return 1
 					elif [ "$p_ver" = "latest" ]; then
 						last_patches=$(req "$gl_rel/permalink/latest" -) || return 1
 					else
@@ -408,7 +410,9 @@ config_update() {
 				else
 					local rv_rel="https://api.github.com/repos/${clean_src}/releases"
 					if [ "$p_ver" = "dev" ]; then
-						last_patches=$(gh_req "$rv_rel" - | jq -e -r '.[0]') || return 1
+						local dev_tag
+						dev_tag=$(gh_req "$rv_rel" - | jq -e -r '.[] | select(.prerelease == true) | .tag_name' | get_highest_ver) || return 1
+						last_patches=$(gh_req "$rv_rel/tags/${dev_tag}" -) || return 1
 					elif [ "$p_ver" = "latest" ]; then
 						last_patches=$(gh_req "$rv_rel/latest" -) || return 1
 					else
@@ -431,10 +435,12 @@ config_update() {
 					# build.md records patch assets as Markdown, e.g. "> ⚙️ » Patches: \`${org}/${last_patches}\`".
 					# Match the exact asset path rather than assuming the line starts with "Patches:".
 					if ! OP=$(grep -F -m1 -- "\`${org}/${last_patches}\`" build.md 2>/dev/null); then
+						printf 'New patch for %s: %s/%s (source %s)\n' "$table_name" "$org" "$last_patches" "$raw_src" >&2
 						sources["$raw_src/$p_ver"]=1
 						prcfg=true
 						upped+=("$table_name")
 					else
+						printf 'Patch unchanged for %s: %s/%s\n' "$table_name" "$org" "$last_patches" >&2
 						echo "$OP" >>"$TEMP_DIR"/skipped
 					fi
 				fi
