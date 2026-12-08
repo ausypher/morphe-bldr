@@ -182,18 +182,6 @@ jobs:
             [ -n "$PATCH_VERSION" ] || PATCH_VERSION="unknown"
             RELEASE_TITLE="$APP_TITLE $PATCH_VERSION"
 
-            # Skip publishing if an identical APK binary is already attached to any release.
-            APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
-            echo "Checking existing release assets for SHA-256: $APK_SHA256"
-
-            EXISTING_DIGESTS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '.[].assets[]?.digest // empty')
-
-            if printf '%s\n' "$EXISTING_DIGESTS" | grep -Fqx "sha256:$APK_SHA256"; then
-              echo "Identical APK already exists in a release; skipping $FILE."
-              continue
-            fi
-
             BASE_APP_TAG="v$BASE_TAG-$APP_SLUG"
             RELEASE_TAG="$BASE_APP_TAG"
             SUFFIX=0
