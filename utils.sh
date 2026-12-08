@@ -2119,8 +2119,6 @@ build_rv() {
 				epr "Building '${table}' failed; keeping the verified stock APK in cache."
 				return 1
 			fi
-		fii
-			fi
 		fi
 		if [[ "$build_mode" == apk ]]; then
 			if [[ "${NORB:-}" != true || ( ! -f "$patched_apk" && ! -f "$apk_output" ) ]]; then
