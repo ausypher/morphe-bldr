@@ -190,40 +190,15 @@ jobs:
             [ -n "$PATCH_VERSION" ] || PATCH_VERSION="unknown"
             RELEASE_TITLE="$APP_TITLE $PATCH_VERSION"
 
-            # Skip publishing when this exact APK binary already exists.
+            # Skip publishing if an identical APK binary is already attached to any release.
             APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
-            echo "Checking previous releases for $FILE (sha256:$APK_SHA256)"
+            echo "Checking existing release assets for SHA-256: $APK_SHA256"
 
-            DUPLICATE_RELEASE=false
-            RELEASE_ASSETS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '.[] as $release | $release.assets[]? | [$release.tag_name, .name, (.digest // "")] | @tsv')
+            EXISTING_DIGESTS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[].assets[]?.digest // empty')
 
-            while IFS="$(printf '\t')" read -r OLD_TAG OLD_FILE OLD_DIGEST; do
-              [ "$OLD_FILE" = "$FILE" ] || continue
-
-              if [ "$OLD_DIGEST" = "sha256:$APK_SHA256" ]; then
-                echo "Identical APK already exists in release $OLD_TAG; skipping publication."
-                DUPLICATE_RELEASE=true
-                break
-              fi
-
-              # Fallback for older releases without an API-provided digest.
-              if [ -z "$OLD_DIGEST" ]; then
-                TMP_DIR=$(mktemp -d)
-                if gh release download "$OLD_TAG" --pattern "$FILE" --dir "$TMP_DIR" --clobber >/dev/null 2>&1; then
-                  OLD_PATH="$TMP_DIR/$FILE"
-                  if [ -f "$OLD_PATH" ] && [ "$(sha256sum "$OLD_PATH" | awk '{print $1}')" = "$APK_SHA256" ]; then
-                    echo "Identical APK already exists in release $OLD_TAG; skipping publication."
-                    DUPLICATE_RELEASE=true
-                    rm -rf "$TMP_DIR"
-                    break
-                  fi
-                fi
-                rm -rf "$TMP_DIR"
-              fi
-            done <<< "$RELEASE_ASSETS"
-
-            if [ "$DUPLICATE_RELEASE" = true ]; then
+            if printf '%s\n' "$EXISTING_DIGESTS" | grep -Fqx "sha256:$APK_SHA256"; then
+              echo "Identical APK already exists in a release; skipping $FILE."
               continue
             fi
 
