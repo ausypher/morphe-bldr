@@ -95,7 +95,6 @@ included-patches = """\
     'Bring back twitter' \
     'Dynamic color' \
     """
-github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.twitter.android](https://github.com/owner/AppRepo/releases/tag/com.twitter.android)"
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/x-corp/twitter](https://www.apkmirror.com/apk/x-corp/twitter)"
 ```
 
@@ -141,7 +140,6 @@ excluded-patches = """\
     """
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/google-inc/youtube](https://www.apkmirror.com/apk/google-inc/youtube)"
 uptodown-dlurl = "[https://youtube.en.uptodown.com/android](https://youtube.en.uptodown.com/android)"
-github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.google.android.youtube](https://github.com/owner/AppRepo/releases/tag/com.google.android.youtube)"
 ```
 
 ### 4. Setting an Explicit Package Name (`pkg-name`)
@@ -159,7 +157,6 @@ arch = "arm64-v8a"
 version = "latest"
 build-mode = "apk"
 patches-version = "dev"
-github-dlurl = "[https://github.com/owner/AppRepo/releases/tag/com.instagram.barcelona](https://github.com/owner/AppRepo/releases/tag/com.instagram.barcelona)"
 apkmirror-dlurl = "[https://www.apkmirror.com/apk/instagram/threads-an-instagram-app](https://www.apkmirror.com/apk/instagram/threads-an-instagram-app)"
 uptodown-dlurl = "[https://threads.en.uptodown.com/android](https://threads.en.uptodown.com/android)"
 ```
