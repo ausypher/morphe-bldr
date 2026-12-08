@@ -7,4 +7,4 @@ Patches and CLI Sources :
   
 
 Skipped:  
-> ⚙️ » Patches: `SysAdminDoc/patches-0.0.24.mpp` ([Changelog](https://github.com/SysAdminDoc/HushGram/releases/tag/v0.0.24))  
+> ⚙️ » Patches: `SysAdminDoc/patches-0.0.24.mpp` ([Changelog](https://github.com/SysAdminDoc/HushGram/releases/tag/v0.0.24))    
