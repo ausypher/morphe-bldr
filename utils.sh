@@ -1645,6 +1645,41 @@ dl_uptodown() {
 	[[ -f "$output" || -f "${output}.apkm" ]]
 }
 
+# Verify a standalone stock APK before it can enter or leave the shared cache.
+# Package, version, ABI (when native code is declared), and vendor signature
+# are checked for every app; this is deliberately not app-specific.
+verify_stock_apk() {
+  local apk="$1" pkg="$2" version="$3" arch="$4"
+  local aapt_bin="" badging="" native_line=""
+  [[ -s "$apk" ]] || { epr "Stock APK is missing or empty: $apk"; return 1; }
+  check_sig "$apk" "$pkg" || return 1
+
+  if command -v aapt >/dev/null 2>&1; then
+    aapt_bin=$(command -v aapt)
+  elif [[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME/build-tools" ]]; then
+    aapt_bin=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
+  elif [[ -n "${ANDROID_SDK_ROOT:-}" && -d "$ANDROID_SDK_ROOT/build-tools" ]]; then
+    aapt_bin=$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
+  fi
+  [[ -n "$aapt_bin" && -x "$aapt_bin" ]] || { epr "Android SDK aapt missing; refusing unverified stock APK"; return 1; }
+
+  badging=$("$aapt_bin" dump badging "$apk" 2>/dev/null) || { epr "Could not read stock APK metadata: $apk"; return 1; }
+  grep -qF "name='$pkg'" <<<"$badging" || { epr "Stock APK package mismatch: expected $pkg"; return 1; }
+  grep -qF "versionName='$version'" <<<"$badging" || { epr "Stock APK version mismatch: expected $version"; return 1; }
+
+  native_line=$(grep -m1 '^native-code:' <<<"$badging" || true)
+  if [[ -n "$native_line" ]]; then
+    case "$arch" in
+      arm64-v8a) grep -qF "'arm64-v8a'" <<<"$native_line" || return 1 ;;
+      arm-v7a|armeabi-v7a) grep -Eq "'(armeabi-v7a|arm-v7a)'" <<<"$native_line" || return 1 ;;
+      x86) grep -qF "'x86'" <<<"$native_line" || return 1 ;;
+      x86_64) grep -qF "'x86_64'" <<<"$native_line" || return 1 ;;
+      all|both|"") ;;
+    esac
+  fi
+  return 0
+}
+
 # -------------------- stock APK cache (GitHub Releases) --------------------
 _cache_asset_stem() {
   local pkg="$1" version="$2" arch="$3"
@@ -1669,11 +1704,9 @@ cache_download() {
   else
     return 1
   fi
-  local -a cache_extensions=(apk apkm)
-  case "$pkg" in
-    com.twitter.android) cache_extensions=(apk apkm) ;;
-    com.instagram.android) cache_extensions=(apkm) ;;
-  esac
+  # Cache support is package-agnostic: every configured app can use
+  # either a standalone APK or an APKM split bundle.
+  local -a cache_extensions=(apkm apk)
   for ext in "${cache_extensions[@]}"; do
     asset="${stem}.${ext}"; checksum="${asset}.sha256"
     rm -f "$dir/$asset" "$dir/$checksum"
@@ -1693,28 +1726,10 @@ cache_download() {
       cp -f "$dir/$asset" "${output}.apkm"
     else
       cp -f "$dir/$asset" "$output"
-      if ! check_sig "$output" "$pkg" >/dev/null 2>&1; then
-        epr "Cached APK signature mismatch: $asset"
+      if ! verify_stock_apk "$output" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
+        epr "Cached APK failed package/version/ABI/signature verification: $asset"
         rm -f "$output"
         continue
-      fi
-      if [[ "$pkg" == "com.twitter.android" ]]; then
-        local cache_aapt="" cache_badging=""
-        if command -v aapt >/dev/null 2>&1; then cache_aapt=$(command -v aapt)
-        elif [[ -n "${ANDROID_HOME:-}" ]]; then cache_aapt=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
-        elif [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then cache_aapt=$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
-        fi
-        if [[ -z "$cache_aapt" || ! -x "$cache_aapt" ]]; then
-          epr "Cannot verify cached Twitter APK identity"
-          rm -f "$output"
-          continue
-        fi
-        cache_badging=$("$cache_aapt" dump badging "$output" 2>/dev/null || true)
-        if ! grep -qF "name='$pkg'" <<<"$cache_badging" || ! grep -qF "versionName='$version'" <<<"$cache_badging"; then
-          epr "Cached Twitter APK package/version mismatch: $asset"
-          rm -f "$output"
-          continue
-        fi
       fi
     fi
     pr "Using cached stock APK: $pkg $version ($arch)"
@@ -1730,6 +1745,15 @@ cache_upload() {
   if [ -s "${input}.apkm" ]; then source="${input}.apkm"; ext=apkm; fi
   [ -s "$source" ] || return 0
   if ! unzip -tq "$source" >/dev/null 2>&1; then wpr "Stock APK failed archive validation; not caching"; return 0; fi
+  if [[ "$ext" == "apk" ]]; then
+    if ! verify_stock_apk "$source" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
+      wpr "Stock APK identity/signature verification failed; not caching"
+      return 0
+    fi
+  elif ! verify_stock_apkm "$source" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
+    wpr "Stock APKM identity/signature verification failed; not caching"
+    return 0
+  fi
   dir="${TEMP_DIR}/apk-cache-upload"
   stem=$(_cache_asset_stem "$pkg" "$version" "$arch")
   asset="${stem}.${ext}"; checksum="${asset}.sha256"
@@ -1941,6 +1965,10 @@ build_rv() {
 		stock_file="${stock_apk}"
 	fi
 
+	# Always try the shared stock cache before invoking any APK download provider.
+	if [[ -z "$stock_file" ]]; then
+		pr "Checking shared stock APK cache first: $pkg_name $version_f ($arch_f)"
+	fi
 	if [[ -z "$stock_file" ]] && cache_download "$pkg_name" "$version_f" "$arch_f" "$stock_apk"; then
 		if [[ -f "${stock_apk}.apkm" ]]; then stock_file="${stock_apk}.apkm"; else stock_file="$stock_apk"; fi
 	fi
@@ -1998,8 +2026,8 @@ build_rv() {
 			return 0
 		fi
 	else
-		if ! sig_op=$(check_sig "$stock_file" "$pkg_name" 2>&1); then
-			epr "Not building $table, apk signature mismatch '$stock_file': $sig_op"
+		if ! sig_op=$(verify_stock_apk "$stock_file" "$pkg_name" "$version_f" "$arch_f" 2>&1); then
+			epr "Not building $table, stock APK verification failed '$stock_file': $sig_op"
 			return 0
 		fi
 	fi
