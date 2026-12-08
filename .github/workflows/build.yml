@@ -6,11 +6,6 @@ concurrency:
   cancel-in-progress: false
 on:
   workflow_call:
-    inputs:
-      from_ci:
-        type: boolean
-        required: false
-        default: false
 
 
 jobs:
@@ -31,7 +26,6 @@ jobs:
 
       - name: Update config
         id: update_config
-        if: ${{ inputs.from_ci }}
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -84,7 +78,7 @@ jobs:
           chmod 600 Morphe.keystore
 
       - name: Get next APK version code
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         id: next_ver_code
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -98,7 +92,7 @@ jobs:
           echo "NEXT_VER_CODE=$((CURRENT_MAX + 1))" >> "$GITHUB_OUTPUT"
 
       - name: Start APKMirror Cloudflare solver
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         run: |
           set -euo pipefail
           docker run -d --name apkmirror-cf-solver -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
@@ -114,7 +108,7 @@ jobs:
           exit 1
 
       - name: Build modules/APKs
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -129,7 +123,7 @@ jobs:
           fi
 
       - name: Get output
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         id: get_output
         run: |
           DELIM="$(openssl rand -hex 8)"
@@ -139,7 +133,7 @@ jobs:
           cp -f build.md build.tmp
       
       - name: Publish individual app releases
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -222,7 +216,7 @@ jobs:
             gh release create "$RELEASE_TAG" "$APK" --target "$RELEASE_COMMIT" --title "$RELEASE_TITLE" --notes "$NOTES"
           done
       - name: Update modules changelog and update json
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         id: update_modules_json
         run: |
           git checkout -f update || git switch --discard-changes --orphan update
@@ -252,7 +246,7 @@ jobs:
           find . -name "*-update.json" | grep . || : >dummy-update.json
 
       - name: Commit module json changes
-        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
