@@ -1943,7 +1943,9 @@ build_rv() {
 		# providers that cannot supply these split packages.
 		local stock_dl_sources=()
 		case "$pkg_name" in
-			com.twitter.android) stock_dl_sources=(apkmirror) ;;
+			# Cache is always checked before this list. If it misses, try each
+			# provider in order; a failed download must not prevent later sources.
+			com.twitter.android) stock_dl_sources=(apkmirror apkpure uptodown) ;;
 			com.instagram.android) stock_dl_sources=(apkpure apkmirror) ;;
 			*) stock_dl_sources=("${DL_SRCS[@]}") ;;
 		esac
@@ -2022,6 +2024,10 @@ build_rv() {
 		fi
 	fi
 	# =====================================================================
+
+	# Persist every verified original APK/APKM immediately, before patching.
+	# A later Morphe/patch-bundle failure must not force another source download.
+	cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
 
 	# Piko combines the legacy X and NewX patch families in one bundle.
 	# The CLI's default selection enables legacy patches, so explicitly
@@ -2162,9 +2168,6 @@ build_rv() {
 				fi
 			fi
 		fi
-		# Cache only after Morphe has successfully patched the selected original.
-		cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
-
 		if [[ "$build_mode" == apk ]]; then
 			if [[ "${NORB:-}" != true || ( ! -f "$patched_apk" && ! -f "$apk_output" ) ]]; then
 				mv -f "$patched_apk" "$apk_output"
