@@ -190,6 +190,109 @@ jobs:
             [ -n "$PATCH_VERSION" ] || PATCH_VERSION="unknown"
             RELEASE_TITLE="$APP_TITLE $PATCH_VERSION"
 
+            # Do not publish the same binary more than once. Compare the
+            # SHA-256 against previous releases of this exact APK asset.
+            APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
+            echo "Checking previous releases for $FILE (sha256:$APK_SHA256)"
+
+            DUPLICATE_RELEASE=false
+            RELEASE_ASSETS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[]. as $release | $release.assets[]? | [$release.tag_name, .name, (.digest // "")] | @tsv')
+
+            while IFS=
+            RELEASE_TAG="$BASE_APP_TAG"
+            SUFFIX=0
+            while git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; do
+              SUFFIX=$((SUFFIX + 1))
+              RELEASE_TAG="$BASE_APP_TAG-$SUFFIX"
+            done
+
+            NOTES="APK: $FILE
+          App: $APP_TITLE
+          Patch source: https://github.com/$PATCH_REPO/releases/tag/v$PATCH_VERSION"
+
+            # Give this APK release its own commit timestamp, independent
+            # of the patch-source commit date.
+            git commit --allow-empty -m "Release $APP_SLUG: $RELEASE_TAG"
+            git push origin HEAD:update
+            RELEASE_COMMIT=$(git rev-parse HEAD)
+
+            echo "Publishing $FILE as $RELEASE_TAG ($RELEASE_TITLE) from $RELEASE_COMMIT"
+            gh release create "$RELEASE_TAG" "$APK" --target "$RELEASE_COMMIT" --title "$RELEASE_TITLE" --notes "$NOTES"
+          done
+      - name: Update modules changelog and update json
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        id: update_modules_json
+        run: |
+          git checkout -f update || git switch --discard-changes --orphan update
+          cp -f build.tmp build.md
+          get_update_json() {
+            echo "{
+            \"version\": \"$1\",
+            \"versionCode\": ${{ steps.next_ver_code.outputs.NEXT_VER_CODE }},
+            \"zipUrl\": \"$2\",
+            \"changelog\": \"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/update/build.md\"
+          }"
+          }
+
+          cd build || { echo "build folder not found"; exit 1; }
+          for OUTPUT in *module*.zip; do
+            [ "$OUTPUT" = "*module*.zip" ] && continue
+            ZIP_S=$(unzip -p "$OUTPUT" module.prop)
+            if ! UPDATE_JSON=$(echo "$ZIP_S" | grep updateJson); then continue; fi
+            UPDATE_JSON="${UPDATE_JSON##*/}"
+            VER=$(echo "$ZIP_S" | grep version=)
+            VER="${VER##*=}"
+            DLURL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/${{ steps.next_ver_code.outputs.RELEASE_TAG }}/${OUTPUT}"
+            get_update_json "$VER" "$DLURL" >"../$UPDATE_JSON"
+          done
+          cd ..
+
+          find . -name "*-update.json" | grep . || : >dummy-update.json
+
+      - name: Commit module json changes
+        if: ${{ !inputs.from_ci || steps.update_config.outputs.has_updates == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      
+          git add build.md *-update.json
+      
+          if ! git diff --cached --quiet; then
+            git commit -m "Bump version ${{ steps.next_ver_code.outputs.NEXT_VER_CODE }}"
+            git push origin HEAD:update
+          else
+            echo "no changes!"
+          fi
+\t' read -r OLD_TAG OLD_FILE OLD_DIGEST; do
+              [ "$OLD_FILE" = "$FILE" ] || continue
+
+              if [ -n "$OLD_DIGEST" ]; then
+                if [ "$OLD_DIGEST" = "sha256:$APK_SHA256" ]; then
+                  echo "Identical APK already exists in release $OLD_TAG; skipping publication."
+                  DUPLICATE_RELEASE=true
+                  break
+                fi
+              else
+                # Older GitHub releases may not expose an asset digest.
+                TMP_DIR=$(mktemp -d)
+                if gh release download "$OLD_TAG" --pattern "$FILE" --dir "$TMP_DIR" --clobber >/dev/null 2>&1; then
+                  OLD_PATH="$TMP_DIR/$FILE"
+                  if [ -f "$OLD_PATH" ] && [ "$(sha256sum "$OLD_PATH" | awk '{print $1}')" = "$APK_SHA256" ]; then
+                    echo "Identical APK already exists in release $OLD_TAG; skipping publication."
+                    DUPLICATE_RELEASE=true
+                    rm -rf "$TMP_DIR"
+                    break
+                  fi
+                fi
+                rm -rf "$TMP_DIR"
+              fi
+            done <<< "$RELEASE_ASSETS"
+
+            if [ "$DUPLICATE_RELEASE" = true ]; then
+              continue
+            fi
+
             BASE_APP_TAG="v$BASE_TAG-$APP_SLUG"
             RELEASE_TAG="$BASE_APP_TAG"
             SUFFIX=0
