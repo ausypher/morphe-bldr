@@ -1818,6 +1818,13 @@ build_rv() {
 	local p_patcher_args=()
 	if [[ -n "${args[excluded_patches]:-}" ]]; then p_patcher_args+=("$(join_args "${args[excluded_patches]}" -d)"); fi
 	if [[ -n "${args[included_patches]:-}" ]]; then p_patcher_args+=("$(join_args "${args[included_patches]}" -e)"); fi
+
+	# Morphe CLI binds -O options to the preceding enabled patch (-e/--ei).
+	# Keep app-specific patcher options immediately after included patches;
+	# appending them after generated -d exclusions makes the CLI treat -O as
+	# an option for a disable-only group and fail with:
+	# Missing required argument(s): (-e=<name> | --ei=<index>).
+	if [[ -n "${args[patcher_args]:-}" ]]; then p_patcher_args+=("${args[patcher_args]}"); fi
 	[[ "${args[exclusive_patches]:-}" == true ]] && p_patcher_args+=("--exclusive")
 
 	local tried_dl=()
@@ -2086,7 +2093,6 @@ build_rv() {
 	local rv_brand_f
 	rv_brand_f=$(iconv -f utf-8 -t ascii//TRANSLIT <<<"${args[rv_brand]}" 2>/dev/null || echo "${args[rv_brand]}")
 	rv_brand_f=$(echo "$rv_brand_f" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | sed -E 's/^-+|-+$//g')
-	if [[ -n "${args[patcher_args]:-}" ]]; then p_patcher_args+=("${args[patcher_args]}"); fi
 	for build_mode in "${build_mode_arr[@]}"; do
 		patcher_args=("${p_patcher_args[@]}")
 		
