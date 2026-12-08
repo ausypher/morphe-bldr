@@ -55,7 +55,4 @@ jobs:
     needs: check
     uses: ./.github/workflows/build.yml
     if: ${{ needs.check.outputs.SHOULD_BUILD == '1' }}
-    with:
-      # Scheduled CI builds only apps affected by a new patch.
-      from_ci: true
     secrets: inherit
