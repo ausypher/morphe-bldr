@@ -2116,56 +2116,10 @@ build_rv() {
 
 		if [[ "${NORB:-}" != true || ( ! -f "$patched_apk" && ! -f "$apk_output" ) ]]; then
 			if ! patch_apk "$patch_input" "$patched_apk" "${patcher_args[*]}" "${args[cli]}" "${args[ptjar]}"; then
-				if [[ "$pkg_name" == "com.twitter.android" ]]; then
-					local fallback_source fallback_file fallback_ok=false
-					for fallback_source in apkpure uptodown; do
-						rm -f "$patched_apk" "$stock_apk" "${stock_apk}.apkm"
-						pr "Twitter patch failed with previous stock APK; trying alternate source: $fallback_source"
-						case "$fallback_source" in
-							apkpure)
-								if ! dl_apkpure "" "$version_f" "$stock_apk" "$arch_f" "${args[dpi]:-}" "${__TARGET_VERSION_CODE__:-}"; then continue; fi
-								;;
-							uptodown)
-								if [[ -z "${args[uptodown_dlurl]:-}" ]] || ! get_uptodown_resp "${args[uptodown_dlurl]}" || ! dl_uptodown "${args[uptodown_dlurl]}" "$version_f" "$stock_apk" "$arch_f" "${args[dpi]:-}" "${__TARGET_VERSION_CODE__:-}"; then continue; fi
-								;;
-						esac
-						fallback_file=""
-						if [[ -s "${stock_apk}.apkm" ]]; then fallback_file="${stock_apk}.apkm"; elif [[ -s "$stock_apk" ]]; then fallback_file="$stock_apk"; fi
-						[[ -n "$fallback_file" ]] || continue
-						if [[ "${fallback_file##*.}" == "apkm" ]]; then
-							if ! verify_stock_apkm "$fallback_file" "$pkg_name" "$version_f" "$arch_f"; then continue; fi
-						else
-							if ! check_sig "$fallback_file" "$pkg_name"; then continue; fi
-							local fallback_aapt="" fallback_badging=""
-						if command -v aapt >/dev/null 2>&1; then fallback_aapt=$(command -v aapt)
-						elif [[ -n "${ANDROID_HOME:-}" ]]; then fallback_aapt=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
-					elif [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then fallback_aapt=$(find "$ANDROID_SDK_ROOT/build-tools" -maxdepth 2 -type f -name aapt 2>/dev/null | sort -V | tail -1)
-					fi
-						if [[ -z "$fallback_aapt" || ! -x "$fallback_aapt" ]]; then
-							epr "Cannot verify alternate Twitter APK identity; skipping $fallback_source"
-							continue
-						fi
-						fallback_badging=$("$fallback_aapt" dump badging "$fallback_file" 2>/dev/null || true)
-						if ! grep -qF "name='$pkg_name'" <<<"$fallback_badging" || ! grep -qF "versionName='$version_f'" <<<"$fallback_badging"; then
-							epr "Alternate Twitter APK package/version mismatch; skipping $fallback_source"
-							continue
-						fi
-						fi
-						pr "Trying Twitter patch against alternate stock APK from $fallback_source"
-						if patch_apk "$fallback_file" "$patched_apk" "${patcher_args[*]}" "${args[cli]}" "${args[ptjar]}"; then
-							stock_file="$fallback_file"
-							fallback_ok=true
-							break
-						fi
-					done
-					if [[ "$fallback_ok" != true ]]; then
-						epr "Twitter patching failed with APKMirror, APKPure and Uptodown candidates"
-						return 1
-					fi
-				else
-					epr "Building '${table}' failed!"
-					return 1
-				fi
+				epr "Building '${table}' failed; keeping the verified stock APK in cache."
+				return 1
+			fi
+		fii
 			fi
 		fi
 		if [[ "$build_mode" == apk ]]; then
