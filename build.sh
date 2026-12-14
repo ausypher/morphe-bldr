@@ -45,6 +45,10 @@ DEF_PATCHER_ARGS=$(toml_get "$main_config_t" patcher-args) || DEF_PATCHER_ARGS="
 
 mkdir -p "$TEMP_DIR" "$BUILD_DIR"
 
+# Track duplicate-version skips separately from real build failures.
+SKIPPED_DUPLICATE_BUILD=false
+BUILD_FAILURES=false
+
 if [ "${2-}" = "--config-update" ]; then
 	config_update
 	exit 0
@@ -171,6 +175,7 @@ for table_name in $(toml_get_table_names); do
 		
 		print_banner "${app_args[table]} (arm64-v8a)"
 		if ! build_rv "$(declare -p app_args)"; then
+			BUILD_FAILURES=true
 			epr "Build failed for '$table_name' (arm64-v8a); skipping this app."
 			head -n "$patch_log_before" "$TEMP_DIR/patches_changelog.md" > "$TEMP_DIR/patches_changelog.tmp" || :
 			mv -f "$TEMP_DIR/patches_changelog.tmp" "$TEMP_DIR/patches_changelog.md"
@@ -185,6 +190,7 @@ for table_name in $(toml_get_table_names); do
 		
 		print_banner "${app_args[table]} (arm-v7a)"
 		if ! build_rv "$(declare -p app_args)"; then
+			BUILD_FAILURES=true
 			epr "Build failed for '$table_name' (arm-v7a); skipping this app."
 			head -n "$patch_log_before" "$TEMP_DIR/patches_changelog.md" > "$TEMP_DIR/patches_changelog.tmp" || :
 			mv -f "$TEMP_DIR/patches_changelog.tmp" "$TEMP_DIR/patches_changelog.md"
@@ -201,6 +207,7 @@ for table_name in $(toml_get_table_names); do
 		
 		print_banner "${app_args[table]}"
 		if ! build_rv "$(declare -p app_args)"; then
+			BUILD_FAILURES=true
 			epr "Build failed for '$table_name'; skipping this app."
 			head -n "$patch_log_before" "$TEMP_DIR/patches_changelog.md" > "$TEMP_DIR/patches_changelog.tmp" || :
 			mv -f "$TEMP_DIR/patches_changelog.tmp" "$TEMP_DIR/patches_changelog.md"
@@ -212,7 +219,13 @@ for table_name in $(toml_get_table_names); do
 done
 
 _clean_tmp
-if [ -z "$(ls -A1 "${BUILD_DIR}")" ]; then abort "All builds failed."; fi
+if [ -z "$(ls -A1 "${BUILD_DIR}")" ]; then
+	if [[ "$SKIPPED_DUPLICATE_BUILD" == true && "$BUILD_FAILURES" == false ]]; then
+		pr "No new Twitter app version to publish; duplicate build safely skipped."
+	else
+		abort "All builds failed."
+	fi
+fi
 
 
 log "Patches and CLI Sources :\n"
