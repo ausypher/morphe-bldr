@@ -133,7 +133,7 @@ jobs:
           cp -f build.md build.tmp
       
       - name: Publish individual app releases
-        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' && hashFiles('build/*.apk') != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -158,8 +158,8 @@ jobs:
             case "$FILE" in
               twitter-piko-*.apk)
                 APP_SLUG="twitter"
-                APP_TITLE="Twitter (Piko-NewX)"
-                PATCH_REPO="crimera/piko-newx"
+                APP_TITLE="Twitter (Piko)"
+                PATCH_REPO="crimera/piko"
                 ;;
               instagram-sysadmindoc-*.apk)
                 APP_SLUG="instagram"
