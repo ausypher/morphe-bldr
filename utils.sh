@@ -1969,6 +1969,9 @@ build_rv() {
 		fi
 		if jq -e --arg asset "$release_asset" '[.[].assets[].name] | index($asset) != null' <<<"$releases_json" >/dev/null; then
 			pr "Skipping ${table}: ${version_f} (${arch_f}) is already published as ${release_asset}; no patching or duplicate release."
+			# Keep the successful patch-bundle state in build.md so this update
+			# is consumed and the scheduled workflow does not retry it every 3 hours.
+			log "📱 » **${table}** (${arch_f}): `${version_f}` (already published; skipped)  "
 			SKIPPED_DUPLICATE_BUILD=true
 			return 0
 		fi
