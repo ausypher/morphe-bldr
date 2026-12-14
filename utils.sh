@@ -1956,6 +1956,24 @@ build_rv() {
 	local version_f=${version// /}
 	version_f=${version_f#v}
 
+	# Do not patch or publish a Twitter APK version that already has a release asset.
+	# Patch-bundle updates alone must not create duplicate builds of the same app version.
+	if [[ "${pkg_name}" == "com.twitter.android" && -n "${GITHUB_REPOSITORY:-}" ]]; then
+		local release_brand release_asset releases_json
+		release_brand=$(iconv -f utf-8 -t ascii//TRANSLIT <<<"${args[rv_brand]:-ReVanced}" 2>/dev/null || echo "${args[rv_brand]:-ReVanced}")
+		release_brand=$(echo "$release_brand" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | sed -E 's/^-+|-+$//g')
+		release_asset="${app_name_l}-${release_brand}-v${version_f}-${arch_f}.apk"
+		if ! releases_json=$(gh_req "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=100" -); then
+			epr "Could not check existing Twitter releases; refusing to create a possible duplicate."
+			return 1
+		fi
+		if jq -e --arg asset "$release_asset" '[.[].assets[].name] | index($asset) != null' <<<"$releases_json" >/dev/null; then
+			pr "Skipping ${table}: ${version_f} (${arch_f}) is already published as ${release_asset}; no patching or duplicate release."
+			SKIPPED_DUPLICATE_BUILD=true
+			return 0
+		fi
+	fi
+
 	if [[ -n "${__TARGET_VERSION_CODE__:-}" ]]; then
 		pr "Choosing version '${version_f}' (Code: ${__TARGET_VERSION_CODE__}) for ${table}"
 	else
