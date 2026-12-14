@@ -1965,7 +1965,7 @@ build_rv() {
 		release_brand=$(echo "$release_brand" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | sed -E 's/^-+|-+$//g')
 		release_asset="${app_name_l}-${release_brand}-v${version_f}-${arch_f}.apk"
 		if ! releases_json=$(gh_req "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=100" -); then
-			epr "Could not check existing Twitter releases; refusing to create a possible duplicate."
+			epr "Could not check existing ${table} release assets; refusing to risk a duplicate build."
 			return 1
 		fi
 		if jq -e --arg asset "$release_asset" '[.[].assets[].name] | index($asset) != null' <<<"$releases_json" >/dev/null; then
