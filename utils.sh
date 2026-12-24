@@ -1822,6 +1822,38 @@ get_direct_pkg_name() { cut -d- -f1 <<<"${__DIRECT_APKNAME__:-}"; }
 get_direct_resp() { __DIRECT_APKNAME__=$(awk -F/ '{print $NF}' <<<"$1"); }
 # --------------------------------------------------
 
+# Resolve package IDs from configured source URLs without network access.
+# This lets auto/experimental builds check the stock APK cache before any scraper.
+guess_pkg_name() {
+  local url="${1,,}" app="${2,,}"
+  case "$url $app" in
+    *youtube-music*|*"yt music"*) echo "com.google.android.apps.youtube.music" ;;
+    *youtube*) echo "com.google.android.youtube" ;;
+    *photos*) echo "com.google.android.apps.photos" ;;
+    *reddit*) echo "com.reddit.frontpage" ;;
+    *twitter*|*x-corp*|*"twitter"*) echo "com.twitter.android" ;;
+    *messenger*) echo "com.facebook.orca" ;;
+    *facebook*) echo "com.facebook.katana" ;;
+    *threads*) echo "com.instagram.barcelona" ;;
+    *instagram*) echo "com.instagram.android" ;;
+    *discord*) echo "com.discord" ;;
+    *claude*) echo "com.anthropic.claude" ;;
+    *deepl*) echo "com.deepl" ;;
+    *protonvpn*) echo "ch.protonvpn.android" ;;
+    *windscribe*) echo "com.windscribe.vpn" ;;
+    *gboard*) echo "com.google.android.inputmethod.latin" ;;
+    *speedtest*) echo "org.zwanoo.android.speedtest" ;;
+    *waze*) echo "com.waze" ;;
+    *maps*) echo "com.google.android.apps.maps" ;;
+    *camera*) echo "com.google.android.GoogleCamera" ;;
+    *pokeraid*) echo "me.pokeraid" ;;
+    *terabox*) echo "com.dubox.drive" ;;
+    *"send files to tv"*) echo "com.yablio.sendfilestotv" ;;
+    *"bluetooth keyboard"*) echo "分" ;;
+    *) return 1 ;;
+  esac
+}
+
 build_rv() {
 	eval "declare -A args=${1#*=}"
 	export __TARGET_VERSION_CODE__=""
@@ -1853,17 +1885,29 @@ build_rv() {
 	if [[ -n "${args[pkg_name]:-}" ]]; then
 		pkg_name="${args[pkg_name]}"
 	else
+		# Prefer a deterministic local package mapping. Do not initialize APK
+		# scrapers merely to discover a package name needed for cache lookup.
 		for dl_p in "${DL_SRCS[@]}"; do
 			if [[ -z "${args[${dl_p}_dlurl]:-}" ]]; then continue; fi
-			if ! get_${dl_p}_resp "${args[${dl_p}_dlurl]}" || ! pkg_name=$(get_"${dl_p}"_pkg_name); then
-				args[${dl_p}_dlurl]=""
-				epr "ERROR: Could not find ${table} in ${dl_p}"
-				continue
+			if pkg_name=$(guess_pkg_name "${args[${dl_p}_dlurl]}" "$app_name"); then
+				dl_from=$dl_p
+				break
 			fi
-			tried_dl+=("$dl_p")
-			dl_from=$dl_p
-			break
 		done
+		# Unknown/custom apps retain the original metadata-based fallback.
+		if [[ -z "$pkg_name" ]]; then
+			for dl_p in "${DL_SRCS[@]}"; do
+				if [[ -z "${args[${dl_p}_dlurl]:-}" ]]; then continue; fi
+				if ! get_${dl_p}_resp "${args[${dl_p}_dlurl]}" || ! pkg_name=$(get_"${dl_p}"_pkg_name); then
+					args[${dl_p}_dlurl]=""
+					epr "ERROR: Could not find ${table} in ${dl_p}"
+					continue
+				fi
+				tried_dl+=("$dl_p")
+				dl_from=$dl_p
+				break
+			done
+		fi
 	fi
 
 	if [[ -z "$pkg_name" || "$pkg_name" == "UNKNOWN" ]]; then
