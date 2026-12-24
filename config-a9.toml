@@ -1,0 +1,24 @@
+# A9 YouTube manual test build.
+# Fixed APK version: this workflow must never auto-select another version.
+patches-version = "latest"
+cli-version = "latest"
+enable-module-update = false
+parallel-jobs = 1
+
+[A9-YouTube]
+enabled = true
+app-name = "A9 YouTube"
+pkg-name = "com.google.android.youtube"
+patches-source = "github:sashade8-ship-it/dual-vot-patches"
+cli-source = "github:MorpheApp/morphe-cli"
+rv-brand = "Morphe"
+build-mode = "apk"
+version = "21.23.492"
+arch = "arm-v7a"
+apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
+apkpure-dlurl = "https://apkpure.net/youtube/com.google.android.youtube"
+archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.youtube"
+patcher-args = "-e 'Change header' -Ocustom=res -e 'Custom branding' -OcustomIcon=res"
+
+[Disabled-Music]
+enabled = false
