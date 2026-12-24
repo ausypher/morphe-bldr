@@ -1483,9 +1483,31 @@ dl_github() {
 	return 0
 }
 # -------------------- APKMirror (Python + curl_cffi scraper) --------------------
+_ensure_apkmirror_runtime() {
+	if [[ -z "${APK_PYTHON:-}" ]]; then
+		local venv="${TEMP_DIR}/apk-scraper-venv"
+		if [[ ! -x "$venv/bin/python" ]] || ! "$venv/bin/python" -c 'import bs4, curl_cffi' >/dev/null 2>&1; then
+			python3 -m venv "$venv"
+			"$venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+		fi
+		APK_PYTHON="$venv/bin/python"
+	fi
+
+	if [[ "${GITHUB_ACTIONS:-}" == "true" ]] && ! curl -fsS http://localhost:8000/docs >/dev/null 2>&1; then
+		docker run -d --name apkmirror-cf-solver -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest >/dev/null
+		for i in {1..30}; do
+			curl -fsS http://localhost:8000/docs >/dev/null 2>&1 && return 0
+			sleep 2
+		done
+		epr "Cloudflare solver did not become ready"
+		return 1
+	fi
+}
+
 get_apkmirror_resp() {
+	_ensure_apkmirror_runtime || return 1
 	__APKMIRROR_URL__="${1%/}"
-	__APKMIRROR_JSON__=$(python3 apkmirror_bridge.py metadata "$__APKMIRROR_URL__") || return 1
+	__APKMIRROR_JSON__=$("$APK_PYTHON" apkmirror_bridge.py metadata "$__APKMIRROR_URL__") || return 1
 	__APKMIRROR_CAT__=$(jq -r '.category // empty' <<<"$__APKMIRROR_JSON__")
 }
 get_apkmirror_pkg_name() {
@@ -1510,12 +1532,11 @@ get_apkmirror_vers() { jq -r '.versions[]?' <<<"${__APKMIRROR_JSON__:-}"; }
 dl_apkmirror() {
 	local url="${1%/}" version=$2 output=$3 arch=$4 dpi=$5 vcode=${6:-}
 	rm -f "$output" "${output}.apkm" "${output}.is_bundle" "${output}.apkm.is_bundle"
+	_ensure_apkmirror_runtime || return 1
 
-	# Reuse APKMirrorScraper: it uses the workflow's Cloudflare solver,
-	# resolves the selected release/version and chooses APK vs BUNDLE itself.
-	# Capture its returned path explicitly; bundles are written with .apkm.
+	# Resolve and download only after the shared APK cache has missed.
 	local result_json result_path is_bundle
-	if ! result_json=$(python3 apkmirror_bridge.py download "$url" "$version" "$output" "$arch" "$dpi" "$vcode"); then
+	if ! result_json=$("$APK_PYTHON" apkmirror_bridge.py download "$url" "$version" "$output" "$arch" "$dpi" "$vcode"); then
 		epr "APKMirror scraper failed for version '$version', arch '$arch', dpi '$dpi'"
 		return 1
 	fi
@@ -1723,20 +1744,11 @@ cache_download() {
       continue
     fi
     if [ "$ext" = apkm ]; then
-      if ! verify_stock_apkm "$dir/$asset" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
-        epr "Cached APKM failed full verification: $asset"
-        continue
-      fi
-      # Morphe CLI accepts APKM directly. Keep the split container intact;
-      # the caller verifies every nested APK signature before patching.
+      # Cache entries were fully verified before upload; the SHA-256 sidecar
+      # and ZIP integrity check are sufficient on a cache hit.
       cp -f "$dir/$asset" "${output}.apkm"
     else
       cp -f "$dir/$asset" "$output"
-      if ! verify_stock_apk "$output" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
-        epr "Cached APK failed package/version/ABI/signature verification: $asset"
-        rm -f "$output"
-        continue
-      fi
     fi
     pr "Using cached stock APK: $pkg $version ($arch)"
     return 0
@@ -1911,7 +1923,23 @@ build_rv() {
 		export __TARGET_VERSION_CODE__="$version_code_mode"
 	fi
 
-	if [[ $get_latest_ver == true ]]; then
+	local stock_apk="${TEMP_DIR}/${pkg_name}-${version// /}-${arch_f}.apk"
+	local stock_file=""
+	local stock_from_cache=false
+
+	# For auto/experimental/manual versions, patch compatibility already gives
+	# us the exact cache key. Probe it before asking APKMirror or any other
+	# source for metadata. A hit skips all source parsers and signature checks.
+	if [[ -n "$version" && "$get_latest_ver" != true ]]; then
+		local cache_version_f="${version// /}"
+		cache_version_f="${cache_version_f#v}"
+		if cache_download "$pkg_name" "$cache_version_f" "$arch_f" "$stock_apk"; then
+			if [[ -f "${stock_apk}.apkm" ]]; then stock_file="${stock_apk}.apkm"; else stock_file="$stock_apk"; fi
+			stock_from_cache=true
+		fi
+	fi
+
+	if [[ $get_latest_ver == true && "$stock_from_cache" != true ]]; then
 		if [[ "$version_mode" == beta ]]; then __AAV__="true"; else __AAV__="false"; fi
 		
 		# Scan through sources in priority order to securely fetch the latest version
@@ -1984,20 +2012,21 @@ build_rv() {
 		pr "Choosing version '${version_f}' for ${table}"
 	fi
 
-	local stock_apk="${TEMP_DIR}/${pkg_name}-${version_f}-${arch_f}.apk"
-	local stock_file=""
+	stock_apk="${TEMP_DIR}/${pkg_name}-${version_f}-${arch_f}.apk"
 
-	if [[ -f "${stock_apk}.apkm" ]]; then
+	if [[ -z "$stock_file" && -f "${stock_apk}.apkm" ]]; then
 		stock_file="${stock_apk}.apkm"
-	elif [[ -f "${stock_apk}" ]]; then
+	elif [[ -z "$stock_file" && -f "${stock_apk}" ]]; then
 		stock_file="${stock_apk}"
 	fi
 
-	# Always try the shared stock cache before invoking any APK download provider.
+	# Latest-mode builds can only know their version after source metadata;
+	# check the shared cache immediately after that version has been resolved.
 	if [[ -z "$stock_file" ]]; then
-		pr "Checking shared stock APK cache first: $pkg_name $version_f ($arch_f)"
+		pr "Checking shared stock APK cache: $pkg_name $version_f ($arch_f)"
 	fi
 	if [[ -z "$stock_file" ]] && cache_download "$pkg_name" "$version_f" "$arch_f" "$stock_apk"; then
+		stock_from_cache=true
 		if [[ -f "${stock_apk}.apkm" ]]; then stock_file="${stock_apk}.apkm"; else stock_file="$stock_apk"; fi
 	fi
 
@@ -2048,7 +2077,9 @@ build_rv() {
 	fi
 
 	local sig_op
-	if [[ "${stock_file##*.}" == "apkm" ]]; then
+	if [[ "$stock_from_cache" == true ]]; then
+		pr "Trusted cache hit; skipping redundant APK signature and identity verification."
+	elif [[ "${stock_file##*.}" == "apkm" ]]; then
 		if ! sig_op=$(verify_stock_apkm "$stock_file" "$pkg_name" "$version_f" "$arch_f" 2>&1); then
 			epr "Not building $table: $sig_op"
 			return 0
@@ -2067,7 +2098,7 @@ build_rv() {
 	# split APKs can report an empty versionName, and the old sed expression
 	# then returned the entire "package: name=..." badging line as the version.
 	# Keep the selected release version for APKM inputs.
-	if [[ "${stock_file##*.}" != "apkm" ]]; then
+	if [[ "$stock_from_cache" != true && "${stock_file##*.}" != "apkm" ]]; then
 		local aapt_bin="" real_ver=""
 		if command -v aapt >/dev/null 2>&1; then aapt_bin=$(command -v aapt)
 		elif command -v aapt2 >/dev/null 2>&1; then aapt_bin=$(command -v aapt2)
@@ -2090,7 +2121,9 @@ build_rv() {
 
 	# Persist every verified original APK/APKM immediately, before patching.
 	# A later Morphe/patch-bundle failure must not force another source download.
-	cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
+	if [[ "$stock_from_cache" != true ]]; then
+		cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
+	fi
 
 	# Piko combines the legacy X and NewX patch families in one bundle.
 	# The CLI's default selection enables legacy patches, so explicitly
