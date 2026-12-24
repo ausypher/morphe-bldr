@@ -379,6 +379,7 @@ uptodown-dlurl = "https://threads.en.uptodown.com/android"
 [Twitter-Piko]
 enabled = true
 app-name = "Twitter"
+pkg-name = "com.twitter.android"
 patches-source = "github:crimera/piko"
 cli-source = "github:MorpheApp/morphe-desktop"
 rv-brand = "Piko"
@@ -479,6 +480,7 @@ uptodown-dlurl = "https://instagram.en.uptodown.com/android"
 [Instagram-SysAdminDoc-APK]
 enabled = true
 app-name = "Instagram"
+pkg-name = "com.instagram.android"
 patches-source = "github:SysAdminDoc/HushGram"
 cli-source = "github:MorpheApp/morphe-desktop"
 rv-brand = "SysAdminDoc"
