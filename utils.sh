@@ -1987,7 +1987,7 @@ build_rv() {
 	# Do not patch or publish an APK version that already has a release asset.
 	# Covers Twitter and both Instagram variants (Piko / HushGram).
 	# Patch-bundle updates alone must not create duplicate builds of the same app version.
-	if [[ ( "${pkg_name}" == "com.twitter.android" || "${pkg_name}" == "com.instagram.android" ) && -n "${GITHUB_REPOSITORY:-}" ]]; then
+	if [[ "${FORCE_REBUILD:-false}" != "true" && ( "${pkg_name}" == "com.twitter.android" || "${pkg_name}" == "com.instagram.android" ) && -n "${GITHUB_REPOSITORY:-}" ]]; then
 		local release_brand release_asset releases_json
 		release_brand=$(iconv -f utf-8 -t ascii//TRANSLIT <<<"${args[rv_brand]:-ReVanced}" 2>/dev/null || echo "${args[rv_brand]:-ReVanced}")
 		release_brand=$(echo "$release_brand" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | sed -E 's/^-+|-+$//g')
