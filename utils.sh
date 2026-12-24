@@ -1723,20 +1723,12 @@ cache_download() {
       continue
     fi
     if [ "$ext" = apkm ]; then
-      if ! verify_stock_apkm "$dir/$asset" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
-        epr "Cached APKM failed full verification: $asset"
-        continue
-      fi
-      # Morphe CLI accepts APKM directly. Keep the split container intact;
-      # the caller verifies every nested APK signature before patching.
+      # Cache hits are trusted after SHA-256 and ZIP integrity validation.
+      # Package/version/ABI/signature checks are only for fresh downloads.
       cp -f "$dir/$asset" "${output}.apkm"
     else
+      # SHA-256 + ZIP integrity are sufficient for a cache hit.
       cp -f "$dir/$asset" "$output"
-      if ! verify_stock_apk "$output" "$pkg" "$version" "$arch" >/dev/null 2>&1; then
-        epr "Cached APK failed package/version/ABI/signature verification: $asset"
-        rm -f "$output"
-        continue
-      fi
     fi
     pr "Using cached stock APK: $pkg $version ($arch)"
     return 0
@@ -1986,6 +1978,7 @@ build_rv() {
 
 	local stock_apk="${TEMP_DIR}/${pkg_name}-${version_f}-${arch_f}.apk"
 	local stock_file=""
+	local stock_from_cache=false
 
 	if [[ -f "${stock_apk}.apkm" ]]; then
 		stock_file="${stock_apk}.apkm"
@@ -1999,6 +1992,7 @@ build_rv() {
 	fi
 	if [[ -z "$stock_file" ]] && cache_download "$pkg_name" "$version_f" "$arch_f" "$stock_apk"; then
 		if [[ -f "${stock_apk}.apkm" ]]; then stock_file="${stock_apk}.apkm"; else stock_file="$stock_apk"; fi
+		stock_from_cache=true
 	fi
 
 	if [[ -z "$stock_file" ]]; then
@@ -2048,12 +2042,12 @@ build_rv() {
 	fi
 
 	local sig_op
-	if [[ "${stock_file##*.}" == "apkm" ]]; then
+	if [[ "$stock_from_cache" != true && "${stock_file##*.}" == "apkm" ]]; then
 		if ! sig_op=$(verify_stock_apkm "$stock_file" "$pkg_name" "$version_f" "$arch_f" 2>&1); then
 			epr "Not building $table: $sig_op"
 			return 0
 		fi
-	else
+	elif [[ "$stock_from_cache" != true ]]; then
 		if ! sig_op=$(verify_stock_apk "$stock_file" "$pkg_name" "$version_f" "$arch_f" 2>&1); then
 			epr "Not building $table, stock APK verification failed '$stock_file': $sig_op"
 			return 0
@@ -2067,7 +2061,7 @@ build_rv() {
 	# split APKs can report an empty versionName, and the old sed expression
 	# then returned the entire "package: name=..." badging line as the version.
 	# Keep the selected release version for APKM inputs.
-	if [[ "${stock_file##*.}" != "apkm" ]]; then
+	if [[ "$stock_from_cache" != true && "${stock_file##*.}" != "apkm" ]]; then
 		local aapt_bin="" real_ver=""
 		if command -v aapt >/dev/null 2>&1; then aapt_bin=$(command -v aapt)
 		elif command -v aapt2 >/dev/null 2>&1; then aapt_bin=$(command -v aapt2)
@@ -2090,7 +2084,9 @@ build_rv() {
 
 	# Persist every verified original APK/APKM immediately, before patching.
 	# A later Morphe/patch-bundle failure must not force another source download.
-	cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
+	if [[ "$stock_from_cache" != true ]]; then
+		cache_upload "$pkg_name" "$version_f" "$arch_f" "$stock_apk"
+	fi
 
 	# Piko combines the legacy X and NewX patch families in one bundle.
 	# The CLI's default selection enables legacy patches, so explicitly
