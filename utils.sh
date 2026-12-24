@@ -1463,13 +1463,29 @@ run_python_backend() {
 
 setup_python_backend
 
+# Install scraper dependencies and start Cloudflare bypass only when a
+# source provider is actually needed. Cache hits never call this function.
+ensure_apk_source_backend() {
+  if [[ "${APK_SOURCE_BACKEND_READY:-false}" == true ]]; then return 0; fi
+  python3 -m pip install --disable-pip-version-check -r requirements.txt || return 1
+  python3 -m pip install --disable-pip-version-check --upgrade --no-cache-dir curl_cffi || return 1
+  if command -v docker >/dev/null 2>&1 && ! curl -fsS http://localhost:8000/docs >/dev/null 2>&1; then
+    docker run -d --name apkmirror-cf-solver -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest >/dev/null
+    for i in {1..30}; do
+      if curl -fsS http://localhost:8000/docs >/dev/null 2>&1; then break; fi
+      sleep 2
+    done
+  fi
+  export APK_SOURCE_BACKEND_READY=true
+}
 # -------------------- GitHub Releases (Python + curl_cffi) --------------------
-get_github_resp() { __GITHUB_JSON__=$(python3 source_bridge.py github metadata "$1") || return 1; }
+get_github_resp() { ensure_apk_source_backend || return 1; __GITHUB_JSON__=$(python3 source_bridge.py github metadata "$1") || return 1; }
 get_github_pkg_name() { jq -r '.pkg_name // empty' <<<"${__GITHUB_JSON__:-}"; }
 get_github_vers() { jq -r '.versions[]?' <<<"${__GITHUB_JSON__:-}"; }
 dl_github() {
 	local url=$1 version=$2 output=$3 arch=$4 dpi=$5 vcode=${6:-}
 	rm -f "$output" "${output}.apkm"
+	ensure_apk_source_backend || return 1
 	if ! python3 source_bridge.py github download "$url" "$version" "$output" "$arch" "$dpi" "$vcode"; then
 		epr "GitHub release download failed for version '$version', arch '$arch'"
 		return 1
@@ -1484,6 +1500,7 @@ dl_github() {
 }
 # -------------------- APKMirror (Python + curl_cffi scraper) --------------------
 get_apkmirror_resp() {
+	ensure_apk_source_backend || return 1
 	__APKMIRROR_URL__="${1%/}"
 	__APKMIRROR_JSON__=$(python3 apkmirror_bridge.py metadata "$__APKMIRROR_URL__") || return 1
 	__APKMIRROR_CAT__=$(jq -r '.category // empty' <<<"$__APKMIRROR_JSON__")
@@ -1511,6 +1528,7 @@ dl_apkmirror() {
 	local url="${1%/}" version=$2 output=$3 arch=$4 dpi=$5 vcode=${6:-}
 	rm -f "$output" "${output}.apkm" "${output}.is_bundle" "${output}.apkm.is_bundle"
 
+	ensure_apk_source_backend || return 1
 	# Reuse APKMirrorScraper: it uses the workflow's Cloudflare solver,
 	# resolves the selected release/version and chooses APK vs BUNDLE itself.
 	# Capture its returned path explicitly; bundles are written with .apkm.
@@ -1617,6 +1635,7 @@ dl_apkpure() {
 }
 # -------------------- uptodown wrappers --------------------
 get_uptodown_resp() { 
+	ensure_apk_source_backend || return 1
 	__UPTODOWN_URL__="${1%/}"
 	__UPTODOWN_RESP__=$(run_python_backend "uptodown_pkg" "$__UPTODOWN_URL__") || return 1
 }
@@ -1639,12 +1658,13 @@ get_uptodown_pkg_name() {
 	echo "${pkg:-UNKNOWN}"
 }
 
-get_uptodown_vers() { run_python_backend "uptodown_vers" "${__UPTODOWN_URL__:-}"; }
+get_uptodown_vers() { ensure_apk_source_backend || return 1; run_python_backend "uptodown_vers" "${__UPTODOWN_URL__:-}"; }
 
 dl_uptodown() {
 	local url="${1%/}" version=$2 output=$3 arch=$4 dpi=$5 vcode=${6:-}
 	rm -f "${output}.is_bundle" "${output}.apkm.is_bundle"
 	
+	ensure_apk_source_backend || return 1
 	if ! run_python_backend "uptodown_dl" "$url" "$version" "$output" "$arch" "$dpi" "$vcode" >/dev/null; then
 		return 1
 	fi
@@ -1838,7 +1858,7 @@ guess_pkg_name() {
     *instagram*) echo "com.instagram.android" ;;
     *discord*) echo "com.discord" ;;
     *claude*) echo "com.anthropic.claude" ;;
-    *deepl*) echo "com.deepl" ;;
+
     *protonvpn*) echo "ch.protonvpn.android" ;;
     *windscribe*) echo "com.windscribe.vpn" ;;
     *gboard*) echo "com.google.android.inputmethod.latin" ;;
@@ -1849,7 +1869,7 @@ guess_pkg_name() {
     *pokeraid*) echo "me.pokeraid" ;;
     *terabox*) echo "com.dubox.drive" ;;
     *"send files to tv"*) echo "com.yablio.sendfilestotv" ;;
-    *"bluetooth keyboard"*) echo "分" ;;
+    *"bluetooth keyboard"*) return 1 ;;
     *) return 1 ;;
   esac
 }
