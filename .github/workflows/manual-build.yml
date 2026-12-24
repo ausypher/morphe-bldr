@@ -1,0 +1,16 @@
+name: Manual Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    permissions: write-all
+    uses: ./.github/workflows/build.yml
+    with:
+      force_build: true
+    secrets: inherit
