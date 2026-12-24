@@ -2044,7 +2044,7 @@ build_rv() {
 				epr "Could not determine the Piko patch release from ${args[ptjar]:-}; refusing duplicate check."
 				return 1
 			fi
-			if jq -e --arg asset "$release_asset" --arg patch_tag "/releases/tag/v${patch_tag}" '[.[] | select(any(.assets[]?; .name == $asset)) | select((.body // "") | contains($patch_tag))] | length > 0' <<<"$releases_json" >/dev/null; then
+			if jq -e --arg asset "$release_asset" --arg patch_tag "$patch_tag" '[.[] | select(any(.assets[]?; .name == $asset)) | select((.body // "") | test("/releases/tag/v" + $patch_tag + "($|[^A-Za-z0-9.-])"))] | length > 0' <<<"$releases_json" >/dev/null; then
 				duplicate_release=true
 			fi
 		else
