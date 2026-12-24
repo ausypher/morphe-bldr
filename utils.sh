@@ -2030,11 +2030,32 @@ build_rv() {
 			epr "Could not check existing ${table} release assets; refusing to risk a duplicate build."
 			return 1
 		fi
-		if jq -e --arg asset "$release_asset" '[.[].assets[].name] | index($asset) != null' <<<"$releases_json" >/dev/null; then
-			pr "Skipping ${table}: ${version_f} (${arch_f}) is already published as ${release_asset}; no patching or duplicate release."
-			# Keep the successful patch-bundle state in build.md so this update
-			# is consumed and the scheduled workflow does not retry it every 3 hours.
-			log "📱 » **${table}** (${arch_f}): `${version_f}` (already published; skipped)  "
+		local duplicate_release=false
+		if [[ "${pkg_name}" == "com.twitter.android" && "${args[patches_source]:-}" == *"crimera/piko"* ]]; then
+			# A Twitter APK built with a different Piko release is a distinct build,
+			# even when the upstream Twitter app version and APK filename are unchanged.
+			local patch_bundle patch_file patch_tag
+			read -r patch_bundle _ <<<"${args[ptjar]:-}"
+			patch_file="${patch_bundle##*/}"
+			patch_file="${patch_file%.mpp}"
+			patch_tag="${patch_file#patches-}"
+			patch_tag="${patch_tag#v}"
+			if [[ -z "$patch_tag" || "$patch_tag" == "$patch_file" && "$patch_file" != patches-* ]]; then
+				epr "Could not determine the Piko patch release from ${args[ptjar]:-}; refusing duplicate check."
+				return 1
+			fi
+			if jq -e --arg asset "$release_asset" --arg patch_tag "/releases/tag/v${patch_tag}" '[.[] | select(any(.assets[]?; .name == $asset)) | select((.body // "") | contains($patch_tag))] | length > 0' <<<"$releases_json" >/dev/null; then
+				duplicate_release=true
+			fi
+		else
+			# Keep the existing duplicate protection for other apps and patch sources.
+			if jq -e --arg asset "$release_asset" '[.[].assets[].name] | index($asset) != null' <<<"$releases_json" >/dev/null; then
+				duplicate_release=true
+			fi
+		fi
+		if [[ "$duplicate_release" == true ]]; then
+			pr "Skipping ${table}: ${version_f} (${arch_f}) with the same patch release is already published as ${release_asset}."
+			log "📱 » **${table}** (${arch_f}): `${version_f}` (same app and patch versions already published; skipped)  "
 			SKIPPED_DUPLICATE_BUILD=true
 			return 0
 		fi
