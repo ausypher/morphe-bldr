@@ -194,7 +194,9 @@ jobs:
             gh release create "$RELEASE_TAG" "$APK" --target "$RELEASE_COMMIT" --title "$RELEASE_TITLE" --notes "$NOTES"
           done
       - name: Update modules changelog and update json
-        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
+        # Do not advance the saved patch baseline when no installable output was produced.
+        # A duplicate-APK skip must remain detectable on the next CI run.
+        if: ${{ steps.update_config.outputs.has_updates == 'true' && (hashFiles('build/*.apk') != '' || hashFiles('build/*.zip') != '') }}
         id: update_modules_json
         run: |
           git checkout -f update || git switch --discard-changes --orphan update
@@ -224,7 +226,7 @@ jobs:
           find . -name "*-update.json" | grep . || : >dummy-update.json
 
       - name: Commit module json changes
-        if: ${{ steps.update_config.outputs.has_updates == 'true' }}
+        if: ${{ steps.update_config.outputs.has_updates == 'true' && (hashFiles('build/*.apk') != '' || hashFiles('build/*.zip') != '') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
