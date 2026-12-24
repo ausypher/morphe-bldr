@@ -1461,7 +1461,6 @@ run_python_backend() {
 	python3 -u "$TEMP_DIR/network_engine.py" "$@"
 }
 
-setup_python_backend
 
 # Install scraper dependencies and start Cloudflare bypass only when a
 # source provider is actually needed. Cache hits never call this function.
