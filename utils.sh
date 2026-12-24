@@ -93,6 +93,15 @@ get_prebuilts() {
 		fi
 
 		local org="${clean_src%/*}"
+		# Resolve the selected patch release before checking the patch-bundle cache.
+		# This does not change APK version selection or the APK cache.
+		if [[ "$p_ver" == "newest" ]]; then
+			if [[ "$host" != "github" ]]; then
+				epr "'newest' patch selection requires a GitHub source (${raw_p_src})."
+				return 1
+			fi
+			p_ver=$(get_latest_patch_tag_by_date "$clean_src") || return 1
+		fi
 		local dir="${TEMP_DIR}/${clean_src,,}-rv"
 		[[ -d "$dir" ]] || mkdir -p "$dir"
 
@@ -384,6 +393,14 @@ config_update() {
 				clean_src="${BASH_REMATCH[1]}"
 			fi
 			local org="${clean_src%/*}"
+			# Resolve by publication date exactly as get_prebuilts does.
+			if [[ "$p_ver" == "newest" ]]; then
+				if [[ "$host" != "github" ]]; then
+					epr "'newest' patch selection requires a GitHub source (${raw_src})."
+					return 1
+				fi
+				p_ver=$(get_latest_patch_tag_by_date "$clean_src") || return 1
+			fi
 
 			if [[ -v sources["$raw_src/$p_ver"] ]]; then
 				if [ "${sources["$raw_src/$p_ver"]}" = 1 ]; then upped+=("$table_name"); fi
@@ -484,6 +501,23 @@ _req() {
 
 req() { _req "$1" "$2" -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"; }
 gh_req() { _req "$1" "$2" -H "$GH_HEADER"; }
+
+# Select the most recently published GitHub release that contains a .mpp patch bundle.
+# Used only when an app explicitly sets patches-version = "newest".
+get_latest_patch_tag_by_date() {
+	local clean_src="${1:?Missing GitHub repository}" releases selected
+	releases=$(gh_req "https://api.github.com/repos/${clean_src}/releases?per_page=100" -) || {
+		epr "Could not retrieve releases for ${clean_src}"
+		return 1
+	}
+	selected=$(jq -er '[.[] | select(.draft != true and .published_at != null) | select(any(.assets[]?; .name | endswith(".mpp")))] | sort_by(.published_at) | last | .tag_name' <<<"$releases") || {
+		epr "No published release with a .mpp patch bundle found for ${clean_src}"
+		return 1
+	}
+	pr "Most recently published patch for ${clean_src}: ${selected}" >&2
+	printf '%s\n' "$selected"
+}
+
 gh_dl() {
 	if [ ! -f "$1" ]; then
 		pr "Getting '$1' from '$2'"
