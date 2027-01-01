@@ -25,14 +25,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Manual workflow_dispatch runs are explicit build requests.
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            echo "Manual build requested; processing all enabled apps."
-            echo "SHOULD_BUILD=1" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           # Scheduled CI checks patch-source versions and builds only when updates are found.
+
           if ! git checkout origin/update -- build.md; then
             echo "::warning::No previous build record; cannot confirm a new patch. Skipping build."
             echo "SHOULD_BUILD=0" >> "$GITHUB_OUTPUT"
