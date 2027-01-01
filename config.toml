@@ -64,7 +64,7 @@ arch = "arm64-v8a"
 # Stable Support #
 # version = "auto" # 'auto', 'experimental', 'latest' or a version number
 # Experimental Support #
-version = "experimental"
+version = "auto" # Automatically select the app version supported/recommended by the stable patches
 # version = "2026.34.0"
 dpi = "120-640dpi" # Options '120-640dpi', or 'nodpi'
 # Default patch selection: apply all default patches, including custom branding.
