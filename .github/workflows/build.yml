@@ -155,6 +155,11 @@ jobs:
                 APP_TITLE="InstaPiko"
                 PATCH_REPO="crimera/piko"
                 ;;
+              reddit-r-eddit-*.apk)
+                APP_SLUG="reddit"
+                APP_TITLE="Reddit (R_eddit)"
+                PATCH_REPO="MorpheApp/morphe-patches"
+                ;;
               *)
                 echo "Skipping APK without a configured per-app release: $FILE"
                 continue
