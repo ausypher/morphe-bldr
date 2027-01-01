@@ -2,6 +2,17 @@ name: Manual Build
 
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: "Choose an enabled app or build all enabled apps"
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - Reddit-Morphe
+          - Twitter-Piko
+          - Instagram-SysAdminDoc-APK
 
 permissions:
   contents: write
@@ -13,4 +24,5 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       force_build: true
+      app_filter: ${{ inputs.app }}
     secrets: inherit
