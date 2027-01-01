@@ -54,26 +54,22 @@ uptodown-dlurl = "https://youtube-music.en.uptodown.com/android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music"
 
 [Reddit-Morphe]
-enabled = false
+enabled = true
 app-name = "Reddit"
 patches-source = "github:MorpheApp/morphe-patches"
 cli-source = "github:MorpheApp/morphe-desktop"
-rv-brand = "Morphe"
+rv-brand = "R_eddit"
 build-mode = "both" # Options 'apk', 'module', or 'both'
+arch = "arm64-v8a"
 # Stable Support #
 # version = "auto" # 'auto', 'experimental', 'latest' or a version number
 # Experimental Support #
 version = "experimental"
 # version = "2026.34.0"
 dpi = "120-640dpi" # Options '120-640dpi', or 'nodpi'
-excluded-patches = """\
-    'Custom branding name for Reddit' \
-    'Custom branding icon for Reddit' \
-    'Custom branding' \
-    """
-# included-patches = ""
+# Default patch selection: apply all default patches, including custom branding.
 include-stock = "split" # Options 'split', 'merged', or 'disable'
-patches-version = "dev" # Options 'latest', 'dev', or A specific version tag
+patches-version = "dev" # Options 'latest', 'dev', or a specific version tag
 apkmirror-dlurl = "https://www.apkmirror.com/apk/redditinc/reddit"
 uptodown-dlurl = "https://reddit-official-app.en.uptodown.com/android"
 # archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.reddit.frontpage"
