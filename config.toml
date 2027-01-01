@@ -70,7 +70,7 @@ dpi = "120-640dpi" # Options '120-640dpi', or 'nodpi'
 # Keep default patches and explicitly enable Reddit's custom branding patch.
 included-patches = "'Custom branding name for Reddit'"
 patcher-args = """\
-    -O'appName=R_eddit' \
+    -O'appName=r_eddit' \
     """
 include-stock = "split" # Options 'split', 'merged', or 'disable'
 patches-version = "latest" # Options 'latest', 'dev', or a specific version tag
