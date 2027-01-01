@@ -8,10 +8,15 @@ on:
   workflow_call:
     inputs:
       force_build:
-        description: "Build all enabled apps even when patch versions have not changed"
+        description: "Run a manual build even when patch versions have not changed"
         required: false
         type: boolean
         default: false
+      app_filter:
+        description: "App section to build, or all enabled apps"
+        required: false
+        type: string
+        default: "all"
 
 
 jobs:
@@ -40,7 +45,30 @@ jobs:
 
           # Manual runs intentionally bypass patch-update detection.
           if [[ "${{ inputs.force_build }}" == "true" ]]; then
-            echo "Manual build requested; all enabled apps in config.toml will be processed."
+            APP_FILTER="${{ inputs.app_filter }}"
+            if [[ -z "$APP_FILTER" || "$APP_FILTER" == "all" ]]; then
+              echo "Manual build requested; all enabled apps will be processed."
+              echo "config_file=config.toml" >> "$GITHUB_OUTPUT"
+            else
+              if ! awk -v target="[$APP_FILTER]" '
+                $0 == target { in_app=1; next }
+                /^\[/ { in_app=0 }
+                in_app && /^enabled[[:space:]]*=[[:space:]]*true([[:space:]]|$)/ { found=1 }
+                END { exit !found }
+              ' config.toml; then
+                echo "::error::Selected app '$APP_FILTER' is not enabled in config.toml."
+                exit 1
+              fi
+
+              awk -v target="[$APP_FILTER]" '
+                BEGIN { keep=1 }
+                /^\[[^]]+\]$/ { keep=($0 == target) }
+                keep { print }
+              ' config.toml > config.manual.toml
+
+              echo "Manual build requested for enabled app: $APP_FILTER"
+              echo "config_file=config.manual.toml" >> "$GITHUB_OUTPUT"
+            fi
             echo "has_updates=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -100,10 +128,12 @@ jobs:
           UPDATE_REPO_PAT: ${{ secrets.UPDATE_REPO_PAT }}
           FORCE_REBUILD: ${{ inputs.force_build }}
         run: |
-          if [ -f "config.json" ]; then 
+          if [ -f "config.json" ]; then
             stdbuf -o0 bash ./build.sh config.json
-          else 
-            stdbuf -o0 bash ./build.sh config.toml
+          else
+            CONFIG_FILE="${{ steps.update_config.outputs.config_file }}"
+            if [ -z "$CONFIG_FILE" ]; then CONFIG_FILE="config.toml"; fi
+            stdbuf -o0 bash ./build.sh "$CONFIG_FILE"
           fi
 
       - name: Get output
